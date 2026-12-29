@@ -95,7 +95,7 @@ Project rule: every build and deployment must pass `scripts/test.sh`; `scripts/b
 ## Limitations
 
 - Requires a rooted Android device with Magisk; all native helpers (`crcapture`, `crpeek`, `crunits`) are bundled in the APK. The app grants its own overlay permission via root when possible, otherwise it opens the system overlay settings screen.
-- Tied to the game version (`17.456.261206`, vtable offsets `0x1C03AB0` and `0x1BE9D50` in `libg.so`); these may change after a major game update.
+- Tied to the game version (client `17.456.261206`, verified with live content update `17.456.270104`; vtable offsets `0x1C03AB0` and `0x1BE9D50` in `libg.so`); these may change after a major game update.
 - Start the app before the battle begins (being in the main menu is fine). If the game restarts, the tracker starts again automatically after the service restarts.
 - After a battle ends (no battle messages for more than 5 s), the tracker clears its state (elixir, deck, predictions, HP labels) and prepares for the next match. If the next match uses new encryption objects/keys, the tracker takes a fresh memory snapshot (`crpeek`) on the first `UdpConnectionInfo` and retries frame decryption - state therefore resets correctly between matches.
 

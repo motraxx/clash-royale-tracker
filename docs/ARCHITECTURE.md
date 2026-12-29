@@ -15,7 +15,7 @@ The project was built as a practical reverse-engineering exercise: figuring out 
 | **App name** | CR Tracker |
 | **Package** | `com.crtracker.standalone` |
 | **Platform** | Android 8.0+ (developed and tested on a Google Pixel 4a running Android 13) |
-| **Target game** | Clash Royale `17.456.261206` |
+| **Target game** | Clash Royale client `17.456.261206` / live content `17.456.270104` |
 | **Written in** | Java, with two small statically linked ARM64 native helpers |
 | **PC required at runtime** | No |
 | **Root required** | Yes (Magisk / `su`) |
@@ -188,6 +188,7 @@ CR Tracker is deliberately a **passive observer**. It does not modify, delay, in
 Two practical limitations are worth knowing:
 
 - The internal offsets used to locate the encryption object and the health component are tied to a specific game version. The app handles ASLR, reboots, and game restarts automatically, but a major game update can change the native layout and require those offsets to be recalibrated.
+- Card forms are handled generically: descriptor `form=1` uses `assets/evocards/<key>.webp` (e.g. Evo Sparky) and `form=2/3` uses `assets/herocards/<key>.webp` (e.g. Hero Zappies), falling back to the base card icon if artwork is unavailable.
 - The app requires root (Magisk) and an ARM64 device; all native helpers are bundled. Running continuous packet capture and memory polling has a battery and thermal cost, so the tracker is intended to run while playing rather than all day.
 
 Used responsibly, it is an interesting example of how much can be built directly on a phone: a self-contained tool that combines network protocol analysis, memory reading, a real-time overlay renderer, and a visual design editor in one Android package.

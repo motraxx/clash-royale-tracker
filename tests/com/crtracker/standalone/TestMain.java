@@ -14,6 +14,7 @@ public final class TestMain {
         t.run("ElixirModel", () -> ElixirModelTest.run(t));
         t.run("ResolutionScale", () -> ResolutionScaleTest.run(t));
         t.run("DistributionAssets (self-sufficiency)", () -> DistributionAssetsTest.run(t));
+        t.run("GameVersionSupport (Hero Zappies / Evo Sparky)", () -> GameVersionSupportTest.run(t));
         System.exit(t.finish());
     }
 }

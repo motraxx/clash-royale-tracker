@@ -111,7 +111,7 @@ Local-only artifacts: `demo/` recordings and `AGENTS.md`.
 | `scripts/deploy.sh` | Runs tests, builds, installs via ADB, grants overlay permission & Magisk root policy |
 | `scripts/gen_data.py` | Generates `CardsData.java` from `app/data/cards.json` |
 | `scripts/test.sh` | Host-side unit/regression test suite (crypto, parsers, HP labels, elixir, resolution scaling, bundled assets) |
-| `tests/` | Test sources (11 test groups, 1290+ assertions) |
+| `tests/` | Test sources (12 test groups, 1309+ assertions) |
 | `docs/ARCHITECTURE.md` | Reverse-engineering & protocol/memory architecture write-up |
 | `docs/SETUP.md` | Detailed build, root, and troubleshooting guide |
 | `docs/media/` | Banner SVG and animated gameplay/app demos |
@@ -119,7 +119,7 @@ Local-only artifacts: `demo/` recordings and `AGENTS.md`.
 ## Requirements
 
 - **ARM64 Android 8.0+ phone with Magisk root** - tested on a Google Pixel 4a with Android 13. 32-bit/x86 devices show an error.
-- **Clash Royale installed** - tested with version `17.456.261206`; offsets may need updating after a major game update.
+- **Clash Royale installed** - tested with client `17.456.261206` plus live content update `17.456.270104` (including Hero Zappies and Evo Sparky form artwork); offsets may need updating after a major game update.
 - **No PC, ADB, Termux, or Python needed at runtime** - a PC is only optional for sideloading or building from source.
 
 ## Installation (clean rooted phone)

@@ -89,7 +89,8 @@ final class DistributionAssetsTest {
         File manifest = Paths.get(repo, "app", "AndroidManifest.xml").toFile();
         String manifestText = Files.readString(manifest.toPath(), StandardCharsets.UTF_8);
         t.check(manifestText.contains("SYSTEM_ALERT_WINDOW"), "manifest declares overlay permission");
-        t.check(manifestText.contains("versionName=\"1.0.2\""), "release version is 1.0.2");
+        t.check(manifestText.contains("versionName=\"1.0.3\""), "release version is 1.0.3");
+        t.check(manifestText.contains("versionCode=\"103\""), "release versionCode is 103");
         File service = Paths.get(repo, "app", "src", "com", "crtracker", "standalone",
                 "TrackerService.java").toFile();
         String serviceText = Files.readString(service.toPath(), StandardCharsets.UTF_8);
