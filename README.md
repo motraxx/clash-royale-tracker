@@ -8,9 +8,13 @@
 
 <table align="center">
   <tr>
-    <td width="1000" align="center">
-      <img src="./docs/media/game_play.avif" alt="Clash Royale Tracker Gameplay Demo" width="47%" />
-      <img src="./docs/media/APP.avif" alt="Clash Royale Tracker Android App Demo" width="51%" />
+    <td width="520" align="center">
+      <img src="./docs/media/game_play.avif" alt="Clash Royale Tracker Gameplay Demo" width="480" /><br />
+      <sub>gameplay</sub>
+    </td>
+    <td width="520" align="center">
+      <img src="./docs/media/APP.avif" alt="Clash Royale Tracker - how to install" width="480" /><br />
+      <sub>how to install</sub>
     </td>
   </tr>
 </table>
