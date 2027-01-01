@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="64" viewBox="0 0 780 64" role="img" aria-label="AI agents and automated installers: read INSTALL.md">
+  <rect x="1.5" y="1.5" width="777" height="61" rx="10" fill="#2a0b0f" stroke="#ff3347" stroke-width="3"/>
+  <path d="M34 14 L52 46 H16 Z" fill="none" stroke="#ff3347" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="32" y="25" width="4" height="11" rx="2" fill="#ff4d5a"/>
+  <circle cx="34" cy="41" r="2.4" fill="#ff4d5a"/>
+  <text x="70" y="40" fill="#ff4d5a" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="21" font-weight="700" letter-spacing="0.2">AI AGENTS / AUTOMATED INSTALLERS: READ INSTALL.md</text>
+</svg>

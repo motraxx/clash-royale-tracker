@@ -15,8 +15,8 @@ The project was built as a practical reverse-engineering exercise: figuring out 
 | **App name** | CR Tracker |
 | **Package** | `com.crtracker.standalone` |
 | **Platform** | Android 8.0+ (developed and tested on a Google Pixel 4a running Android 13) |
-| **Target game** | Clash Royale client `17.456.261206` / live content `17.456.270104` |
-| **Written in** | Java, with two small statically linked ARM64 native helpers |
+| **Target game** | Clash Royale on Android (version-specific memory offsets) |
+| **Written in** | Java, with three small statically linked native helpers bundled for `arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86` |
 | **PC required at runtime** | No |
 | **Root required** | Yes (Magisk / `su`) |
 | **Extra permissions** | Display over other apps (overlay) |
@@ -45,7 +45,7 @@ To run CR Tracker on a phone, you need:
 
 1. **A rooted Android device** with working `su` access (Magisk was used during development).
 2. **Overlay permission** - "Display over other apps" must be enabled for CR Tracker.
-3. **Bundled capture helper** (`app/assets/crcapture`, built from `native/crcapture.c`). It is extracted to `/data/local/tmp/crt_capture` via root, so no external `tcpdump` binary is needed.
+3. **Bundled capture helper** (`app/assets/helpers/<abi>/crcapture`, built from `native/crcapture.c`). The service picks the set matching the phone's CPU ABI and extracts it to `/data/local/tmp/crt_capture` via root, so no external `tcpdump` binary is needed.
 4. **Clash Royale installed** on the same device.
 
 That is the complete runtime list. The app contains its own native helpers, card database, icons, and overlay engine, so no companion computer is needed while playing. An initial install can be done by sideloading the APK; during development, a small deployment script was used to build the APK, install it over ADB, grant overlay permission, and store the root policy in Magisk so the app does not have to ask for root again after updates.
@@ -60,7 +60,7 @@ The app runs as a foreground service with a persistent notification. It asks for
 
 Android randomizes the memory layout of every process each time it starts. Hard-coding absolute addresses would stop working after a reboot or a game restart. Instead, CR Tracker locates the game process at runtime, reads `/proc/<pid>/maps`, and finds the loaded `libg.so` library. Everything else is calculated relative to that library's base address.
 
-Two small static ARM64 helpers are bundled in the APK and executed through root:
+Two small static memory helpers are bundled for every supported Android ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) and executed through root:
 
 - **`crpeek`** reads the game's current encryption state from its own process memory using `process_vm_readv`.
 - **`crunits`** scans the game's memory for live unit health objects. The app passes it the process ID and the current health-component vtable address, which is itself calculated as `libg` base plus a version-specific offset.
@@ -177,7 +177,7 @@ Most of the work was not in drawing the overlay, but in making it accurate and w
 - **Camera flips** - mirroring world coordinates and adjusting team order when the battlefield is rotated 180 degrees.
 - **Android touch security** - merging all overlay layers into one non-touchable window so the system's opacity threshold is never exceeded.
 - **Overlay window churn** - keeping a single persistent window for the whole service lifetime so card drags are not interrupted by `ACTION_CANCEL`.
-- **No build system dependency bloat** - a plain Java Android project with statically linked ARM64 helpers, packaged and signed without Gradle.
+- **No build system dependency bloat** - a plain Java Android project with statically linked per-ABI helpers, packaged and signed without Gradle.
 
 ---
 
@@ -189,6 +189,6 @@ Two practical limitations are worth knowing:
 
 - The internal offsets used to locate the encryption object and the health component are tied to a specific game version. The app handles ASLR, reboots, and game restarts automatically, but a major game update can change the native layout and require those offsets to be recalibrated.
 - Card forms are handled generically: descriptor `form=1` uses `assets/evocards/<key>.webp` (e.g. Evo Sparky) and `form=2/3` uses `assets/herocards/<key>.webp` (e.g. Hero Zappies), falling back to the base card icon if artwork is unavailable.
-- The app requires root (Magisk) and an ARM64 device; all native helpers are bundled. Running continuous packet capture and memory polling has a battery and thermal cost, so the tracker is intended to run while playing rather than all day.
+- The app requires root (Magisk); all native helpers are bundled for `arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86` and the matching set is selected automatically. The memory offsets are calibrated for the current 64-bit Clash Royale client. Running continuous packet capture and memory polling has a battery and thermal cost, so the tracker is intended to run while playing rather than all day.
 
 Used responsibly, it is an interesting example of how much can be built directly on a phone: a self-contained tool that combines network protocol analysis, memory reading, a real-time overlay renderer, and a visual design editor in one Android package.

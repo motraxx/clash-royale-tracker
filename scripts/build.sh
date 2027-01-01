@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Builds the standalone Android application cr_standalone.apk (no Gradle).
+# The single universal APK bundles helpers for all supported CPU ABIs.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_DIR="$(cd "$SCRIPT_DIR/../app" && pwd)"
@@ -10,8 +11,20 @@ PLATFORM="$SDK/platforms/android-34/android.jar"
 JDK="${JAVA_HOME:-/home/motrax/agy/revers/Tools/jdk-21}"
 export PATH="$JDK/bin:$PATH"
 
+ABIS=(arm64-v8a armeabi-v7a x86_64 x86)
+HELPERS=(crpeek crunits crcapture)
+
 # Project rule: every build must pass the host-side test suite first.
 "$SCRIPT_DIR/test.sh"
+
+for abi in "${ABIS[@]}"; do
+    for helper in "${HELPERS[@]}"; do
+        if [ ! -x "assets/helpers/$abi/$helper" ]; then
+            echo "error: missing executable helper assets/helpers/$abi/$helper (run scripts/build_helpers.sh)" >&2
+            exit 1
+        fi
+    done
+done
 
 rm -rf gen/* classes/* build/*
 mkdir -p gen classes build

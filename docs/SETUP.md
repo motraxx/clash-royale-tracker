@@ -67,7 +67,13 @@ The phone must be connected over ADB and have working root (`su`). The default s
 scripts/build.sh
 ```
 
-This creates `app/cr_standalone.apk` (without Gradle, using Android SDK build-tools 34.0.0 and JDK 21). The APK bundles `assets/crpeek`, `assets/crunits`, and `assets/crcapture` (static arm64 binaries), and `app/gen/.../CardsData.java` is generated from `app/data/cards.json` during the build.
+This creates the single universal `app/cr_standalone.apk` supporting `arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86` (without Gradle, using Android SDK build-tools 34.0.0 and JDK 21). The APK bundles `assets/helpers/<abi>/{crpeek,crunits,crcapture}` (static musl binaries) for all four ABIs and the service selects the one matching `Build.SUPPORTED_ABIS`. `app/gen/.../CardsData.java` is generated from `app/data/cards.json` during the build.
+
+The checked-in helper binaries can be rebuilt for every ABI with Zig 0.13+:
+
+```bash
+scripts/build_helpers.sh
+```
 
 Host-side unit tests (crypto, pcap/TCP parsing, HP label snapshot regression, elixir model, phone/tablet resolution scaling and bundled helper assets):
 
@@ -94,8 +100,8 @@ Project rule: every build and deployment must pass `scripts/test.sh`; `scripts/b
 
 ## Limitations
 
-- Requires a rooted Android device with Magisk; all native helpers (`crcapture`, `crpeek`, `crunits`) are bundled in the APK. The app grants its own overlay permission via root when possible, otherwise it opens the system overlay settings screen.
-- Tied to the game version (client `17.456.261206`, verified with live content update `17.456.270104`; vtable offsets `0x1C03AB0` and `0x1BE9D50` in `libg.so`); these may change after a major game update.
+- Requires a rooted Android device with Magisk; all native helpers (`crcapture`, `crpeek`, `crunits`) are bundled in the APK for every supported ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`). The app grants its own overlay permission via root when possible, otherwise it opens the system overlay settings screen.
+- Tied to the game version (vtable offsets `0x1C03AB0` and `0x1BE9D50` in `libg.so` for the current build); these may change after a major game update.
 - Start the app before the battle begins (being in the main menu is fine). If the game restarts, the tracker starts again automatically after the service restarts.
 - After a battle ends (no battle messages for more than 5 s), the tracker clears its state (elixir, deck, predictions, HP labels) and prepares for the next match. If the next match uses new encryption objects/keys, the tracker takes a fresh memory snapshot (`crpeek`) on the first `UdpConnectionInfo` and retries frame decryption - state therefore resets correctly between matches.
 
@@ -111,9 +117,10 @@ Project rule: every build and deployment must pass `scripts/test.sh`; `scripts/b
 - `app/src/com/crtracker/standalone/OverlayDesign.java`, `DesignPreviewView.java` - overlay settings and interactive design preview,
 - `app/src/com/crtracker/standalone/CardIcons.java` - card icon cache and background preloading,
 - `app/src/com/crtracker/standalone/Root.java`, `UpdateReceiver.java` - root command wrapper and boot/update auto-start,
-- `app/assets/crpeek`, `app/assets/crunits`, `app/assets/crcapture` - bundled static ARM64 root helpers (capture, key reader, HP reader),
+- `app/assets/helpers/<abi>/crpeek`, `.../crunits`, `.../crcapture` - bundled static root helpers per Android ABI (capture, key reader, HP reader),
 - `app/assets/cards/*.webp`, `assets/chars/*.webp`, `assets/evocards/*.webp`, `assets/herocards/*.webp` - card, character, evolution, and hero artwork,
-- `native/crcapture.c` - source for the bundled port-9339 packet capture helper,
+- `native/crcapture.c`, `native/crpeek.c`, `native/crunits.c` - sources for the bundled static helpers,
+- `scripts/build_helpers.sh` - cross-compiles the helpers for all supported Android ABIs,
 - `app/data/cards.json`, `scripts/gen_data.py` - card database (name, cost, type, key),
 - `tests/`, `scripts/test.sh` - host-side unit/regression tests,
 - `scripts/deploy.sh`, `scripts/build.sh`.

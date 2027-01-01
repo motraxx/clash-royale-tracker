@@ -29,19 +29,28 @@ final class DistributionAssetsTest {
                 | ((b[o + 2] & 0xFFL) << 16) | ((b[o + 3] & 0xFFL) << 24);
     }
 
-    private static boolean isStaticAarch64Elf(File f) throws Exception {
+    private static boolean isStaticElf(File f, int expectedClass, int expectedMachine) throws Exception {
         byte[] b = read(f, 64);
         if (b.length < 64) return false;
         if (b[0] != 0x7f || b[1] != 'E' || b[2] != 'L' || b[3] != 'F') return false;
-        if (b[4] != 2 || b[5] != 1) return false; // 64-bit, little endian
+        if ((b[4] & 0xFF) != expectedClass || b[5] != 1) return false; // ELF class, little endian
         int eType = le16(b, 16);
         int eMachine = le16(b, 18);
-        long ePhoff = le32(b, 32) & 0xFFFFFFFFL;
-        int ePhentsize = le16(b, 54);
-        int ePhnum = le16(b, 56);
+        long ePhoff;
+        int ePhentsize;
+        int ePhnum;
+        if (expectedClass == 2) {
+            ePhoff = le32(b, 32) & 0xFFFFFFFFL;
+            ePhentsize = le16(b, 54);
+            ePhnum = le16(b, 56);
+        } else {
+            ePhoff = le32(b, 28) & 0xFFFFFFFFL;
+            ePhentsize = le16(b, 42);
+            ePhnum = le16(b, 44);
+        }
         if (eType != 2 && eType != 3) return false; // EXEC or DYN (PIE)
-        if (eMachine != 183) return false; // EM_AARCH64
-        if (ePhentsize < 56 || ePhnum <= 0 || ePhoff <= 0) return false;
+        if (eMachine != expectedMachine) return false;
+        if (ePhentsize < (expectedClass == 2 ? 56 : 32) || ePhnum <= 0 || ePhoff <= 0) return false;
         try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
             if (raf.length() < ePhoff + (long) ePhentsize * ePhnum) return false;
             for (int i = 0; i < ePhnum; i++) {
@@ -52,6 +61,10 @@ final class DistributionAssetsTest {
             }
         }
         return true;
+    }
+
+    private static boolean isStaticAarch64Elf(File f) throws Exception {
+        return isStaticElf(f, 2, 183); // ELF64, EM_AARCH64
     }
 
     static void run(TestSupport t) {
@@ -68,17 +81,58 @@ final class DistributionAssetsTest {
         if (repo == null) return;
         Path assets = Paths.get(repo, "app", "assets");
         String[] binaries = {"crpeek", "crunits", "crcapture"};
-        for (String name : binaries) {
-            File f = assets.resolve(name).toFile();
-            t.check(f.isFile(), "bundled helper present: " + name);
-            t.check(f.length() > 0, "bundled helper non-empty: " + name);
-            t.check(f.canExecute(), "bundled helper executable: " + name);
-            t.check(isStaticAarch64Elf(f), "bundled helper is static AArch64 ELF: " + name);
+        String[][] abis = {
+                {"arm64-v8a", "2", "183"},   // ELF64 EM_AARCH64
+                {"armeabi-v7a", "1", "40"},  // ELF32 EM_ARM
+                {"x86_64", "2", "62"},       // ELF64 EM_X86_64
+                {"x86", "1", "3"},           // ELF32 EM_386
+        };
+        for (String[] abiSpec : abis) {
+            String abi = abiSpec[0];
+            int elfClass = Integer.parseInt(abiSpec[1]);
+            int machine = Integer.parseInt(abiSpec[2]);
+            Path dir = assets.resolve("helpers").resolve(abi);
+            for (String name : binaries) {
+                String label = abi + "/" + name;
+                File f = dir.resolve(name).toFile();
+                t.check(f.isFile(), "bundled helper present: " + label);
+                if (!f.isFile()) continue;
+                t.check(f.length() > 0, "bundled helper non-empty: " + label);
+                t.check(f.canExecute(), "bundled helper executable: " + label);
+                t.check(isStaticElf(f, elfClass, machine), "bundled helper is static ELF: " + label);
+                t.check(f.length() < 256 * 1024, "bundled helper is compact: " + label + " (" + f.length() + " B)");
+            }
         }
-        File capture = assets.resolve("crcapture").toFile();
-        t.check(capture.length() < 256 * 1024, "bundled capture helper is small: " + capture.length());
+        for (String name : binaries) {
+            t.check(!Files.exists(assets.resolve(name)), "helper is not duplicated at assets root: " + name);
+        }
+        t.check(isStaticAarch64Elf(assets.resolve("helpers/arm64-v8a/crcapture").toFile()),
+                "arm64-v8a capture helper is static AArch64 ELF");
         File nativeSrc = Paths.get(repo, "native", "crcapture.c").toFile();
         t.check(nativeSrc.isFile(), "native/crcapture.c source present");
+        File peekSrc = Paths.get(repo, "native", "crpeek.c").toFile();
+        String peekText = Files.readString(peekSrc.toPath(), StandardCharsets.UTF_8);
+        t.check(peekText.contains("process_vm_readv"), "crpeek uses read-only process_vm_readv");
+        File unitsSrc = Paths.get(repo, "native", "crunits.c").toFile();
+        String unitsText = Files.readString(unitsSrc.toPath(), StandardCharsets.UTF_8);
+        t.check(unitsText.contains("process_vm_readv") && unitsText.contains("printf(\"U "),
+                "crunits scans game memory and prints U records");
+        File helperBuild = Paths.get(repo, "scripts", "build_helpers.sh").toFile();
+        String helperBuildText = Files.readString(helperBuild.toPath(), StandardCharsets.UTF_8);
+        t.check(helperBuildText.contains("aarch64-linux-musl")
+                        && helperBuildText.contains("arm-linux-musleabihf")
+                        && helperBuildText.contains("x86_64-linux-musl")
+                        && helperBuildText.contains("x86-linux-musl"),
+                "helper build script cross-compiles all four Android ABIs");
+        File buildScript = Paths.get(repo, "scripts", "build.sh").toFile();
+        String buildScriptText = Files.readString(buildScript.toPath(), StandardCharsets.UTF_8);
+        t.check(buildScriptText.contains("cr_standalone.apk")
+                        && !buildScriptText.contains("cr_standalone-")
+                        && buildScriptText.contains("arm64-v8a")
+                        && buildScriptText.contains("armeabi-v7a")
+                        && buildScriptText.contains("x86_64")
+                        && buildScriptText.contains("x86"),
+                "build script produces one universal APK and validates every bundled ABI");
         String srcText = Files.readString(nativeSrc.toPath(), StandardCharsets.UTF_8);
         t.check(srcText.contains("AF_PACKET") && srcText.contains("9339"),
                 "capture helper uses AF_PACKET and filters port 9339");
@@ -100,8 +154,12 @@ final class DistributionAssetsTest {
                 "service no longer hard-depends on /system/bin/tcpdump");
         t.check(!serviceText.contains("/system/bin/nice"),
                 "service no longer requires /system/bin/nice");
-        t.check(serviceText.contains("Unsupported device") && serviceText.contains("SUPPORTED_64_BIT_ABIS"),
-                "service reports unsupported CPU architecture instead of retrying forever");
+        t.check(serviceText.contains("Unsupported device") && serviceText.contains("SUPPORTED_ABIS")
+                        && serviceText.contains("selectHelperAbi") && serviceText.contains("helpers/"),
+                "service selects helpers by device CPU ABI and reports unsupported architectures");
+        t.check(!serviceText.contains("SUPPORTED_64_BIT_ABIS")
+                        && !serviceText.contains("ARM64 (arm64-v8a) is required"),
+                "service no longer rejects non-ARM64 devices");
         t.check(serviceText.contains("onConfigurationChanged"),
                 "service refreshes overlay geometry on display configuration changes");
         File activity = Paths.get(repo, "app", "src", "com", "crtracker", "standalone",

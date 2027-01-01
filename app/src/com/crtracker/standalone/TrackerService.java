@@ -59,6 +59,8 @@ public class TrackerService extends Service {
     private static final String UNITS_PID_FILE = "/data/local/tmp/crt_units.pid";
     private static final long VTABLE_OFFSET = 0x1C03AB0L;
     private static final long HEALTH_VTABLE_OFFSET = 0x1BE9D50L;
+    private static final String[] BUNDLED_HELPER_ABIS = {"arm64-v8a", "armeabi-v7a", "x86_64", "x86"};
+    private static final String[] HELPER_FILES = {"crpeek", "crunits", "crcapture"};
     private static final int UDP_SERVICE_PORT = 9339;
     private static final boolean DEBUG_EVENTS = false;
 
@@ -508,17 +510,42 @@ public class TrackerService extends Service {
         }
     }
 
-    private static boolean isArm64Device() {
-        String[] abis = Build.SUPPORTED_64_BIT_ABIS;
-        if (abis != null) {
-            for (String abi : abis) if ("arm64-v8a".equals(abi)) return true;
+    private String selectHelperAbi() {
+        String[] deviceAbis = Build.SUPPORTED_ABIS;
+        if (deviceAbis != null) {
+            for (String abi : deviceAbis) {
+                if (abi != null && hasHelperSet(abi)) return abi;
+            }
         }
-        return false;
+        return null;
+    }
+
+    private boolean hasHelperSet(String abi) {
+        try {
+            String[] files = getAssets().list("helpers/" + abi);
+            if (files == null || files.length == 0) return false;
+            for (String needed : HELPER_FILES) {
+                boolean found = false;
+                for (String name : files) {
+                    if (needed.equals(name)) { found = true; break; }
+                }
+                if (!found) return false;
+            }
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private void runTrackerOnce() throws Exception {
-        if (!isArm64Device()) {
-            throw new IOException("Unsupported device: ARM64 (arm64-v8a) is required by the bundled helpers.");
+        String helperAbi = selectHelperAbi();
+        if (helperAbi == null) {
+            List<String> bundled = new ArrayList<>();
+            for (String abi : BUNDLED_HELPER_ABIS) {
+                if (hasHelperSet(abi)) bundled.add(abi);
+            }
+            throw new IOException("Unsupported device: no bundled helpers for CPU ABIs "
+                    + Arrays.toString(Build.SUPPORTED_ABIS) + " (this APK bundles: " + bundled + ").");
         }
         setStatus("Checking root…", "Confirm the root request in Magisk.");
             Root.Result idRes;
@@ -533,16 +560,17 @@ public class TrackerService extends Service {
             }
             if (stopRequested) return;
 
-            setStatus("Preparing helper…", "Copying helpers to /data/local/tmp.");
+            setStatus("Preparing helper…", "Copying " + helperAbi + " helpers to /data/local/tmp.");
+            Log.i(TAG, "using helper ABI: " + helperAbi);
             File localHelper = new File(getFilesDir(), "crpeek");
-            extractAsset("crpeek", localHelper);
+            extractAsset("helpers/" + helperAbi + "/crpeek", localHelper);
             Root.Result cp = Root.su("cp '" + localHelper.getAbsolutePath() + "' " + REMOTE_HELPER
                     + " && chmod 755 " + REMOTE_HELPER, 20000);
             if (cp.code != 0) {
                 throw new IOException("Failed to prepare helper: " + shortText(cp.out));
             }
             File localUnits = new File(getFilesDir(), "crunits");
-            extractAsset("crunits", localUnits);
+            extractAsset("helpers/" + helperAbi + "/crunits", localUnits);
             // A stale helper may still be running from the previous service start; cp onto a running binary fails
             // (ETXTBSY), so terminate it first and remove the file (new inode).
             Root.su("P=$(cat " + UNITS_PID_FILE + " 2>/dev/null); case \"$P\" in ''|*[!0-9]*) P=;; esac; "
@@ -555,7 +583,7 @@ public class TrackerService extends Service {
                 Log.e(TAG, "Failed to install crunits: " + shortText(up.out));
             }
             File localCapture = new File(getFilesDir(), "crcapture");
-            extractAsset("crcapture", localCapture);
+            extractAsset("helpers/" + helperAbi + "/crcapture", localCapture);
             // Stop any stale capture helper before overwriting its binary (ETXTBSY).
             Root.su("P=$(cat " + PID_FILE + " 2>/dev/null); case \"$P\" in ''|*[!0-9]*) P=;; esac; "
                     + "if [ -n \"$P\" ] && grep -Eq 'crt_capture|crt_standalone_tcpdump|tcpdump' /proc/$P/cmdline 2>/dev/null; "
